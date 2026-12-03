@@ -55,6 +55,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Configure tests under QEMU
+        run: |
+          sed -i 's/"\*-manylinux_ppc64le", "\*-manylinux_s390x"/"*-manylinux_ppc64le", "*-manylinux_s390x", "*-manylinux_loongarch64"/' pyproject.toml
+          sed -i 's/"\*-musllinux_ppc64le", "\*-musllinux_s390x"/"*-musllinux_ppc64le", "*-musllinux_s390x", "*-musllinux_loongarch64"/' pyproject.toml
+
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: false
