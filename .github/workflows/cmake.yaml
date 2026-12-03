@@ -1,146 +1,103 @@
 name: build cmake wheel
 
 on:
-  # schedule:
-    # - cron: '0 17 * * *'
-  # pull_request:
-    # branches: ["main"]
-    # paths:
-      # - ".github/workflows/cmake.yaml"
-  # push:
-    # branches: ["main"]
-    # paths:
-      # - ".github/workflows/cmake.yaml"
+  schedule:
+    - cron: '0 17 * * *'
+  pull_request:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/cmake.yaml"
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/cmake.yaml"
   workflow_dispatch:
     inputs:
       version:
         required: false
         default: 'latest'
+permissions:
+  contents: read
+
 env:
-  PACKAGE: cmake 
+  PACKAGE: cmake
+
 jobs:
-  build:
-    name: Build cmake ${{ matrix.platform }} wheel on loongarch64
-    runs-on: ${{ matrix.os }}
+  check:
+    name: Check if wheel exists
+    runs-on: ubuntu-24.04
     outputs:
-      upload: ${{ steps.check.outputs.upload }}
+      build: ${{ steps.check.outputs.build }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - name: Check if wheel exists
+        id: check
+        uses: Loongson-Cloud-Community/check-wheel@main
+        with:
+          package: ${{ env.PACKAGE }}
+          version: ${{ inputs.version || 'latest' }}
+
+  build:
+    name: Build cmake ${{ matrix.platform }} wheel on Ubuntu
+    needs: [check]
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
-        platform: ["manylinux", "musllinux"]
+        platform: [manylinux, musllinux]
     steps:
-      - name: Check if exists
-        id: check
-        run: |
-          pkg=cmake
-
-          skip=false
-          upload=false
-
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            version="${{ github.event.inputs.version }}"
-          else
-            version="latest"
-          fi
-
-          platform="${{ matrix.platform }}"
-          url="https://lpypi.loongnix.cn/loongson/pypi/+simple/${pkg}/"
-          upstream_url="https://pypi.org/pypi/${pkg}/json"
-
-          if [[ "${version}" == "latest" ]]; then
-            version="$(curl -s ${upstream_url} | jq -r '.info.version')"
-          fi
-
-          if curl -Ls ${url} | grep -q ${pkg}-${version}-.*${platform}.*loongarch64; then
-            skip=true
-            upload=false
-            echo "${platform} wheels already exists."
-          else
-            skip=false
-            upload=true
-            echo "${platform} wheels not found, continue building"
-          fi
-
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            skip=false
-            upload=false
-          fi
-
-          echo "VERSION=${version}" >> $GITHUB_ENV
-          echo "SKIP=${skip}" >> $GITHUB_ENV
-          echo "UPLOAD=${upload}" >> $GITHUB_OUTPUT
-
-
       - name: Download source
-        if: ${{ env.SKIP != 'true' }}
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7.0.1
         with:
           repository: scikit-build/cmake-python-distributions
-          ref: ${{ env.VERSION }}
+          ref: ${{ needs.check.outputs.version }}
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Setup env
-        if: ${{ env.SKIP != 'true' }}
-        run: |
-          case "${{ matrix.platform }}" in
-            manylinux)
-              echo CIBW_SKIP="*-musllinux_loongarch64" >> $GITHUB_ENV
-              ;;
-            musllinux)
-              echo CIBW_SKIP="*-manylinux_loongarch64" >> $GITHUB_ENV
-              ;;
-          esac
-
-          sed -i 's/"cmake.define.RUN_CMAKE_TEST" = "ON"/"cmake.define.RUN_CMAKE_TEST" = "OFF"/g' pyproject.toml
-          # sed -i '/s390x) GO_ARCH=s390x;;/a \        loongarch64) GO_ARCH=loong64;;' scripts/install-static-clang.sh
-
-      - name: Setup QEMU
-        if: ${{ env.SKIP != 'true' }}
-        uses: docker/setup-qemu-action@v3
-
-      - name: Build wheel
-        if: ${{ env.SKIP != 'true' }}
-        uses: loong64/cibuildwheel@v3.3.1
-        env:
-          PIP_INDEX_URL: "https://lpypi.loongnix.cn/loongson/pypi/+simple"
-          UV_EXTRA_INDEX_URL: "https://lpypi.loongnix.cn/loongson/pypi/+simple"
-          CIBW_ARCHS: "loongarch64"
-          CIBW_BUILD: "cp310-${{ matrix.platform }}_*"
-          CIBW_ENVIRONMENT_PASS_LINUX: >
-            PIP_EXTRA_INDEX_URL UV_EXTRA_INDEX_URL RUNNER_ARCH
-
-      - uses: actions/upload-artifact@v4
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
-          name: ${{ env.PACKAGE }}-${{ env.VERSION }}-${{ matrix.platform }}
-          path: wheelhouse/*
+          enable-cache: false
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4.4.0
+
+      - name: Build wheels
+        uses: loong64/cibuildwheel@v4.3.5
+        env:
+          CIBW_ARCHS: loongarch64
+          CIBW_BUILD: cp311-${{ matrix.platform }}_*
+          PIP_INDEX_URL: https://lpypi.loongnix.cn/loongson/pypi/+simple
+          PIP_EXTRA_INDEX_URL: https://pypi.org/simple
+          UV_INDEX_URL: https://lpypi.loongnix.cn/loongson/pypi/+simple
+          UV_EXTRA_INDEX_URL: https://pypi.org/simple
+          CIBW_ENVIRONMENT_PASS_LINUX: PIP_INDEX_URL PIP_EXTRA_INDEX_URL UV_INDEX_URL UV_EXTRA_INDEX_URL
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: cmake-${{ needs.check.outputs.version }}-${{ matrix.platform }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
 
   upload:
-    needs: [build]
-    runs-on: ${{ matrix.os }}
-    if: needs.build.outputs.upload == 'true' && github.event_name != 'pull_request'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [loongarch64-abi2.0]
-        platform: ["manylinux"]
-
+    needs: [check, build]
+    runs-on: loongarch64-abi2.0
+    if: needs.check.outputs.build == 'true' && github.event_name != 'pull_request'
     steps:
       - name: Clean workspace
         run: safe-rm -rf * .*
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
-          pattern: ${{ env.PACKAGE }}-*
+          pattern: cmake-${{ needs.check.outputs.version }}-*
           path: wheelhouse
           merge-multiple: true
 
       - name: Upload wheels
         run: |
-          ls wheelhouse/${{ env.PACKAGE }}-*.whl || exit 1
+          ls wheelhouse/cmake-*.whl || exit 1
           pip install twine==6.0.1
-          twine upload --repository-url https://lpypi.loongnix.cn/loongson/pypi wheelhouse/${{ env.PACKAGE }}-*.whl
+          twine upload --repository-url https://lpypi.loongnix.cn/loongson/pypi wheelhouse/cmake-*.whl
         env:
           TWINE_USERNAME: ${{ secrets.INDEX_NAME }}
           TWINE_PASSWORD: ${{ secrets.INDEX_TOKEN }}
-
