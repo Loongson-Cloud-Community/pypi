@@ -135,6 +135,7 @@ jobs:
           artifacts: crates/uv-build/dist
           run: |
             /opt/python/cp311-cp311/bin/python -m venv .venv
+            .venv/bin/python -m pip install --upgrade pip
             .venv/bin/pip install uv-build --no-index --find-links /dist --force-reinstall
             .venv/bin/uv-build --help
       - name: Upload build artifacts
