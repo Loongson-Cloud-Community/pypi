@@ -65,6 +65,46 @@ jobs:
           repository: astral-sh/uv
           ref: ${{ needs.check.outputs.version }}
           persist-credentials: false
+      - name: Apply LoongArch FIEMAP patch
+        run: |
+          if [ -f crates/uv-fs/src/space.rs ]; then
+            git apply <<'PATCH'
+          --- a/crates/uv-fs/src/space.rs
+          +++ b/crates/uv-fs/src/space.rs
+          @@ -13,10 +13,30 @@
+               target_os = "linux",
+               not(any(target_arch = "sparc", target_arch = "sparc64"))
+           ))]
+          -use linux_raw_sys::ioctl::{
+          +use self::fiemap::{
+               FIEMAP_EXTENT_DATA_INLINE, FIEMAP_EXTENT_DELALLOC, FIEMAP_EXTENT_ENCODED, FIEMAP_EXTENT_LAST,
+               FIEMAP_EXTENT_NOT_ALIGNED, FIEMAP_EXTENT_SHARED, FIEMAP_EXTENT_UNKNOWN, FS_IOC_FIEMAP,
+           };
+          +#[cfg(all(
+          +    target_os = "linux",
+          +    not(any(target_arch = "sparc", target_arch = "sparc64", target_arch = "loongarch64"))
+          +))]
+          +use linux_raw_sys::ioctl as fiemap;
+          +
+          +// linux-raw-sys 0.12.1 omits these architecture-independent Linux UAPI flags on LoongArch.
+          +#[cfg(all(target_os = "linux", target_arch = "loongarch64"))]
+          +mod fiemap {
+          +    pub use linux_raw_sys::ioctl::FS_IOC_FIEMAP;
+          +
+          +    pub const FIEMAP_EXTENT_LAST: u32 = 0x00000001;
+          +    pub const FIEMAP_EXTENT_UNKNOWN: u32 = 0x00000002;
+          +    pub const FIEMAP_EXTENT_DELALLOC: u32 = 0x00000004;
+          +    pub const FIEMAP_EXTENT_ENCODED: u32 = 0x00000008;
+          +    pub const FIEMAP_EXTENT_NOT_ALIGNED: u32 = 0x00000100;
+          +    pub const FIEMAP_EXTENT_DATA_INLINE: u32 = 0x00000200;
+          +    pub const FIEMAP_EXTENT_SHARED: u32 = 0x00002000;
+          +}
+          +
+           #[cfg(any(
+               all(
+                   target_os = "linux",
+          PATCH
+          fi
       - uses: actions/setup-python@v7.1.0
         with:
           cache: ''
