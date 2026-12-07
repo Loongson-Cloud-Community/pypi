@@ -127,6 +127,7 @@ jobs:
             --env PIP_INDEX_URL --env PIP_EXTRA_INDEX_URL --env UV_INDEX_URL --env UV_EXTRA_INDEX_URL \
             "$IMAGE" sleep infinity
           sed -i 's|shell: bash|shell: docker exec --interactive --env PYTHON_PATH --env BUILD_REQUIREMENTS_PATH cryptography-build bash --noprofile --norc -e -o pipefail {0}|' .github/actions/wheel-smoketest/action.yml
+          sed -i 's|run: .venv-pip-test/bin/pip install --require-hashes|run: \|\n        .venv-pip-test/bin/python -m pip install --upgrade pip\n        .venv-pip-test/bin/pip install --require-hashes|' .github/actions/wheel-smoketest/action.yml
       - name: Use Rust's bundled lld
         run: |
           rust_host=$(rustc -vV | sed -n 's/^host: //p')
