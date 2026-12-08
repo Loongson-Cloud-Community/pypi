@@ -94,6 +94,7 @@ jobs:
               /tmp/ormsgpack-test/bin/python -m pip install --only-binary=:all: uv
               export PATH="/tmp/ormsgpack-test/bin:$PATH"
               export VIRTUAL_ENV=/tmp/ormsgpack-test
+              sed -i "/^exclude-newer = /d" pyproject.toml
               uv pip install --group dev --group dev-extra
               uv pip install ormsgpack --no-index -f target/wheels
               python -m pytest
