@@ -95,6 +95,10 @@ jobs:
               export PATH="/tmp/ormsgpack-test/bin:$PATH"
               export VIRTUAL_ENV=/tmp/ormsgpack-test
               sed -i "/^exclude-newer = /d" pyproject.toml
+              rust_host=$(rustc -vV | sed -n "s/^host: //p")
+              bundled_lld_dir="$(rustc --print sysroot)/lib/rustlib/$rust_host/bin/gcc-ld"
+              test -x "$bundled_lld_dir/ld.lld"
+              export RUSTFLAGS="${RUSTFLAGS:+${RUSTFLAGS} }-C link-arg=-B$bundled_lld_dir -C link-arg=-fuse-ld=lld"
               uv pip install --group dev --group dev-extra
               uv pip install ormsgpack --no-index -f target/wheels
               python -m pytest
