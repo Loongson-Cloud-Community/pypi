@@ -74,7 +74,8 @@ jobs:
           script = re.sub(r'^pip install "cmake==[^\"]+"\n', '', script, flags=re.MULTILINE)
           openblas_options = 'TARGET=LOONGSON2K1000 DYNAMIC_ARCH=1 LA64_ABI=lp64d NUM_THREADS=32 NUM_PARALLEL=8'
           script = script.replace('TARGET=ARMV8', openblas_options)
-          script = script.replace('install NO_SHARED=1', f'install {openblas_options} NO_SHARED=1 BUILD_SINGLE=1 NO_LAPACK=1 ONLY_CBLAS=1 USE_OPENMP=1')
+          script = script.replace(' BUILD_SINGLE=1', '')
+          script = script.replace('install NO_SHARED=1', f'install {openblas_options} NO_SHARED=1 NO_LAPACK=1 ONLY_CBLAS=1 USE_OPENMP=1')
           script = script.replace('-DWITH_RUY=ON', '-DWITH_RUY=OFF -DENABLE_CPU_DISPATCH=OFF')
           script = script.replace('-j$(nproc)', '-j"${CMAKE_BUILD_PARALLEL_LEVEL:-2}"')
           path.write_text(script)
