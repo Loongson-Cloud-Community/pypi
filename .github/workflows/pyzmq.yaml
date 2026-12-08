@@ -49,6 +49,9 @@ jobs:
         with:
           name: ${{ env.PACKAGE }}
           version: ${{ needs.check.outputs.version }}
+      - name: Update libzmq config.guess and config.sub
+        run: |
+          sed -i '/^\.\/configure .*--disable-perf/i\curl -fsSL --retry 3 https://raw.githubusercontent.com/gcc-mirror/gcc/master/config.guess -o config/config.guess\ncurl -fsSL --retry 3 https://raw.githubusercontent.com/gcc-mirror/gcc/master/config.sub -o config/config.sub' tools/install_libzmq.sh
       - name: Setup QEMU
         uses: docker/setup-qemu-action@v4.4.0
       - name: Build and test wheels

@@ -92,9 +92,14 @@ jobs:
               "$PYTHON_PATH" -m venv /tmp/ormsgpack-test
               /tmp/ormsgpack-test/bin/python -m pip install --upgrade pip
               /tmp/ormsgpack-test/bin/python -m pip install --only-binary=:all: uv
-              export PATH="/tmp/ormsgpack-test/bin:$PATH"
+              export PATH="/tmp/ormsgpack-test/bin:$HOME/.cargo/bin:$PATH"
               export VIRTUAL_ENV=/tmp/ormsgpack-test
               sed -i "/^exclude-newer = /d" pyproject.toml
+              export RUSTUP_TOOLCHAIN=stable
+              if ! command -v rustc > /dev/null; then
+                curl -fsSL --retry 3 https://sh.rustup.rs -o /tmp/rustup-init.sh
+                sh /tmp/rustup-init.sh -y --profile minimal --default-toolchain stable
+              fi
               rust_host=$(rustc -vV | sed -n "s/^host: //p")
               bundled_lld_dir="$(rustc --print sysroot)/lib/rustlib/$rust_host/bin/gcc-ld"
               test -x "$bundled_lld_dir/ld.lld"
