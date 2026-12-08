@@ -53,7 +53,7 @@ jobs:
       VERSION: ${{ needs.check.outputs.version }}
     steps:
       - name: Download source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           repository: OpenNMT/CTranslate2
           ref: v${{ needs.check.outputs.version }}
@@ -72,22 +72,26 @@ jobs:
           assert script.count(branch) == 2, 'Upstream CPU build branches changed'
           script = script.replace(branch, 'if [ "$CIBW_ARCHS" == "loongarch64" ]; then')
           script = re.sub(r'^pip install "cmake==[^\"]+"\n', '', script, flags=re.MULTILINE)
-          script = script.replace('TARGET=ARMV8', 'TARGET=LOONGSON3R5 NUM_THREADS=32 NUM_PARALLEL=8')
+          openblas_options = 'TARGET=LOONGSON2K1000 DYNAMIC_ARCH=1 LA64_ABI=lp64d NUM_THREADS=32 NUM_PARALLEL=8'
+          script = script.replace('TARGET=ARMV8', openblas_options)
+          script = script.replace('install NO_SHARED=1', f'install {openblas_options} NO_SHARED=1 BUILD_SINGLE=1 NO_LAPACK=1 ONLY_CBLAS=1 USE_OPENMP=1')
           script = script.replace('-DWITH_RUY=ON', '-DWITH_RUY=OFF -DENABLE_CPU_DISPATCH=OFF')
           script = script.replace('-j$(nproc)', '-j"${CMAKE_BUILD_PARALLEL_LEVEL:-2}"')
           path.write_text(script)
           PYTHON
       - name: Setup QEMU
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@v4.4.0
       - name: Build wheel
         uses: loong64/cibuildwheel@v4.3.5
         env:
           CIBW_ARCHS_LINUX: loongarch64
           CIBW_BUILD: ${{ matrix.build }}
+          CIBW_SKIP: cp*t-*
+          CIBW_ENABLE: cpython-prerelease
           PIP_INDEX_URL: https://lpypi.loongnix.cn/loongson/pypi/+simple
           PIP_EXTRA_INDEX_URL: https://pypi.org/simple
-          UV_INDEX_URL: https://lpypi.loongnix.cn/loongson/pypi/+simple
-          UV_EXTRA_INDEX_URL: https://pypi.org/simple
+          UV_INDEX_URL: https://pypi.org/simple
+          UV_EXTRA_INDEX_URL: https://lpypi.loongnix.cn/loongson/pypi/+simple
           CIBW_ENVIRONMENT_PASS_LINUX: PIP_INDEX_URL PIP_EXTRA_INDEX_URL UV_INDEX_URL UV_EXTRA_INDEX_URL CIBW_ARCHS
           CIBW_ARCHS: loongarch64
           CIBW_BEFORE_ALL_LINUX: python/tools/prepare_build_environment_linux.sh
@@ -99,15 +103,61 @@ jobs:
           package-dir: python
           output-dir: wheelhouse
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
-          name: cibw-${{ matrix.platform }}-${{ strategy.job-index }}
+          name: ctranslate2-${{ matrix.platform }}
           path: wheelhouse/*.whl
           if-no-files-found: error
+  test:
+    name: Test ctranslate2 Python ${{ matrix.python }} wheel
+    needs: [check, build]
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.14']
+        include:
+          - python: '3.12'
+            tag: cp312-cp312
+          - python: '3.14'
+            tag: cp314-cp314
+    steps:
+      - name: Checkout upstream tests
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: OpenNMT/CTranslate2
+          ref: v${{ needs.check.outputs.version }}
+          persist-credentials: false
+      - name: Download wheels
+        uses: actions/download-artifact@v4
+        with:
+          name: ctranslate2-manylinux
+          path: wheelhouse
+      - name: Setup QEMU
+        uses: docker/setup-qemu-action@v4.4.0
+      - name: Test installed wheel in a fresh container
+        run: |
+          docker run --rm --platform linux/loong64 \
+            --volume "$GITHUB_WORKSPACE:/io:ro" \
+            --env PYTHON_PATH="/opt/python/${{ matrix.tag }}/bin/python" \
+            --env WHEEL_TAG="${{ matrix.tag }}" \
+            --env PIP_INDEX_URL=https://lpypi.loongnix.cn/loongson/pypi/+simple \
+            --env PIP_EXTRA_INDEX_URL=https://pypi.org/simple \
+            ghcr.io/loong64/manylinux_2_38_loongarch64:latest \
+            bash -e -o pipefail -c '
+              "$PYTHON_PATH" -m venv /tmp/ctranslate2-test
+              export PATH="/tmp/ctranslate2-test/bin:$PATH"
+              python -m pip install --upgrade pip
+              python -m pip install /io/wheelhouse/*-"$WHEEL_TAG"-*.whl pytest
+              python -X dev -W error::ResourceWarning -c "import ctranslate2; print(ctranslate2.__version__); assert \"float32\" in ctranslate2.get_supported_compute_types(\"cpu\")"
+              python -m pytest -v /io/python/tests/test_storage_view.py /io/python/tests/test_misc.py
+            '
   upload:
     needs:
       - check
       - build
+      - test
     runs-on: loongarch64-abi2.0
     if: needs.check.outputs.build == 'true' && github.event_name != 'pull_request'
     steps:
@@ -117,7 +167,7 @@ jobs:
       - name: Download wheels
         uses: actions/download-artifact@v4
         with:
-          pattern: cibw-*
+          pattern: ctranslate2-*
           merge-multiple: true
           path: dist
       - name: Upload wheels
