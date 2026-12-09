@@ -1,6 +1,8 @@
 name: build scipy-openblas(>=v0.3.30.0.3) wheel
 
 on:
+  schedule:
+    - cron: '0 17 * * *'
   workflow_dispatch:
     inputs:
       version:
