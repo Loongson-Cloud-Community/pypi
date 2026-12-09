@@ -56,7 +56,7 @@ jobs:
           matrix=$(jq -cn \
             --arg build32 "$BUILD32" --arg version32 "$VERSION32" \
             --arg build64 "$BUILD64" --arg version64 "$VERSION64" '
-            {include: [
+            {include: ([
               (if $build32 == "true" then
                 {package: "scipy-openblas32", INTERFACE64: "0", version: $version32}
               else empty end),
@@ -66,7 +66,7 @@ jobs:
             ] | map(. as $package | [
               {MB_ML_LIBC: "manylinux", MB_ML_VER: "_2_38"},
               {MB_ML_LIBC: "musllinux", MB_ML_VER: "_1_2"}
-            ] | map($package + . + {PLAT: "loongarch64"})) | add // []}')
+            ] | map($package + . + {PLAT: "loongarch64"})) | add // [])}')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           if [[ "$(jq '.include | length' <<< "$matrix")" -gt 0 ]]; then
             echo "build=true" >> "$GITHUB_OUTPUT"
