@@ -99,6 +99,18 @@ jobs:
         submodules: recursive
         fetch-depth: 0
 
+    - name: Download workflow patch
+      uses: actions/checkout@v6
+      with:
+        path: .ci-patches
+        persist-credentials: false
+
+    - name: Add LA464 DGEMM patch
+      run: |
+        cp .ci-patches/.github/patches/openblas-dgemm-lasx-m1-read.patch \
+          patches/0002-openblas-dgemm-lasx-m1-read.patch
+        git -C OpenBLAS apply --check ../patches/0002-openblas-dgemm-lasx-m1-read.patch
+
     - name: Setup QEMU
       uses: docker/setup-qemu-action@v4.0.0
       with:

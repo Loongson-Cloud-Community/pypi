@@ -1,0 +1,30 @@
+diff --git a/kernel/loongarch64/dgemm_small_kernel_tn_lasx.S b/kernel/loongarch64/dgemm_small_kernel_tn_lasx.S
+--- a/kernel/loongarch64/dgemm_small_kernel_tn_lasx.S
++++ b/kernel/loongarch64/dgemm_small_kernel_tn_lasx.S
+@@ -530,7 +530,7 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+     bge         ZERO,   K,      .L_M1_N4_END
+ .L_M1_N4_K1:
+     PTR_ADDI    K1,     K1,    -1
+-    GLD xv, , S0, A0, 0x00
++    GLDREPL xv, d, S0, A0, 0x00
+     GLDREPL xv, d, Z0, X0, 0x00, Z1, B1, 0x00, Z2, B2, 0x00, Z3, B3, 0x00
+     GMADD xvf, d, D0, S0, Z0, D0, \
+                   D1, S0, Z1, D1, \
+@@ -579,7 +579,7 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+     bge         ZERO,   K,      .L_M1_N2_END
+ .L_M1_N2_K1:
+     PTR_ADDI    K1,     K1,    -1
+-    GLD xv, , S0, A0, 0x00
++    GLDREPL xv, d, S0, A0, 0x00
+     GLDREPL xv, d, Z0, X0, 0x00, Z1, B1, 0x00
+     GMADD xvf, d, D0, S0, Z0, D0, \
+                   D1, S0, Z1, D1
+@@ -613,7 +613,7 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+     bge         ZERO,   K,      .L_M1_N1_END
+ .L_M1_N1_K1:
+     PTR_ADDI    K1,     K1,    -1
+-    GLD xv, , S0, A0, 0x00
++    GLDREPL xv, d, S0, A0, 0x00
+     GLDREPL xv, d, Z0, X0, 0x00
+     GMADD xvf, d, D0,  S0, Z0, D0
+     PTR_ADDI    X0,     X0,     0x08
