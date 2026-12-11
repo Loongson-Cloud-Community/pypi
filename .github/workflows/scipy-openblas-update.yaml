@@ -107,9 +107,9 @@ jobs:
         diff --git a/ctest/Makefile b/ctest/Makefile
         --- a/ctest/Makefile
         +++ b/ctest/Makefile
-        @@ -169,3 +169,3 @@
+        @@ -196,3 +196,3 @@
          ifeq ($(BUILD_SINGLE),1)
-        -	OPENBLAS_NUM_THREADS=2 ./xscblat3 < sin3
+        -	OPENBLAS_NUM_THREADS=2 ./xscblat3$(EXE) < sin3
         +	@echo "Skipping xscblat3 on musllinux LoongArch under QEMU"
          endif
         PATCH
